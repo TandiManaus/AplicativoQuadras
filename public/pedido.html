@@ -10,7 +10,7 @@
   <header class="top"><h1>Sua reserva</h1></header>
   <main style="max-width:640px">
     <section class="card center" id="box"><p class="muted">Carregando…</p></section>
-    <p class="center"><a href="/">← Fazer outra reserva</a></p>
+    <p class="center"><a href="/">← Fazer outra reserva</a> · <a href="minhas-reservas.html">Minhas reservas</a></p>
   </main>
   <script src="common.js"></script>
   <script>
@@ -21,7 +21,7 @@
         const o = await api(`/api/orders/${encodeURIComponent(id)}`);
         const icon = { paid: '✅', pending: '⏳', expired: '⌛', cancelled: '❌' }[o.status];
         const msg = {
-          paid: 'Pagamento confirmado! Sua quadra está reservada.',
+          paid: o.kind === 'mensalidade' ? 'Pagamento da mensalidade confirmado. Obrigado!' : 'Pagamento confirmado! Sua quadra está reservada. Você vai receber a confirmação no WhatsApp.',
           pending: 'Estamos aguardando a confirmação do pagamento. Esta página atualiza sozinha.',
           expired: 'O prazo para pagamento terminou e os horários foram liberados.',
           cancelled: 'Esta reserva foi cancelada.',

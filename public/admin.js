@@ -43,9 +43,17 @@ async function start() {
     + courts.map((c) => `<option value="c:${c.id}">${esc(c.name)}</option>`).join('');
   $('ruleDays').innerHTML = WEEKDAYS.map((d, i) => `<label style="display:flex;flex-direction:row;gap:4px;align-items:center"><input type="checkbox" value="${i}" checked style="width:auto">${d}</label>`).join('');
 
+  $('planCourt').innerHTML = courts.filter((c) => c.active).map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  $('planWeekday').innerHTML = WEEKDAYS.map((d, i) => `<option value="${i}" ${i === 1 ? 'selected' : ''}>${d}</option>`).join('');
+  hourOptions($('planHour'), 0, 23, 19);
+  $('planForm').start_date.value = today;
+  $('planForm').end_date.value = addDays(today, 90);
+
   loadAgenda();
   loadRules();
   loadCourts();
+  loadPlans();
+  loadWhatsApp();
 }
 
 // ---------- Abas ----------
@@ -54,6 +62,8 @@ $('tabs').onclick = (e) => {
   if (!t) return;
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
   document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== t));
+  if (t === 'whatsapp') loadWhatsApp();
+  if (t === 'mensalistas') loadPlans();
 };
 
 // ---------- Agenda ----------
@@ -69,17 +79,29 @@ async function loadAgenda() {
   $('agList').innerHTML = d.bookings.length === 0 ? '<tr><td class="muted">Nenhuma reserva neste dia.</td></tr>'
     : '<tr><th>Horário</th><th>Quadra</th><th>Cliente</th><th>Valor</th><th>Situação</th><th></th></tr>' + d.bookings.map((b) => `<tr>
       <td>${hh(b.hour)}</td><td>${esc(b.court_name)}</td>
-      <td>${b.order_id ? `${esc(b.customer_name)}<br><small class="muted">${esc(b.customer_phone)} · ${esc(b.customer_email)}</small>` : `<i>${esc(b.note)}</i>`}</td>
+      <td>${b.order_id ? `${esc(b.customer_name)}<br><small class="muted">${esc(fmtPhone(b.customer_phone))} · ${esc(b.customer_email)}</small>`
+        : b.plan_id ? `${esc(b.plan_customer)} <small class="muted">(mensalista)</small><br><small class="muted">${esc(fmtPhone(b.plan_phone))}</small>`
+        : `<i>${esc(b.note)}</i>`}</td>
       <td>${b.order_id ? brl(b.price_cents) : '—'}</td>
-      <td><span class="status ${b.status}">${STATUS_PT[b.status]}</span></td>
-      <td>${b.order_id ? `<button class="btn danger small" data-cancel="${b.order_id}">Cancelar pedido</button>` : `<button class="btn secondary small" data-unblock="${b.slot_id}">Desbloquear</button>`}</td></tr>`).join('');
+      <td><span class="status ${b.plan_id ? 'paid' : b.status}">${b.plan_id ? 'Mensalista' : STATUS_PT[b.status]}</span></td>
+      <td>${b.order_id ? `<button class="btn danger small" data-cancel="${b.order_id}" data-paid="${b.order_status === 'paid' ? 1 : 0}" data-who="${esc(b.customer_name)}">Cancelar pedido</button>`
+        : `<button class="btn secondary small" data-unblock="${b.slot_id}">${b.plan_id ? 'Liberar este dia' : 'Desbloquear'}</button>`}</td></tr>`).join('');
 }
 
 document.addEventListener('click', async (e) => {
-  const { cancel, unblock, clear } = e.target.dataset;
+  const { cancel, unblock, clear, paid, who } = e.target.dataset;
   try {
-    if (cancel && confirm('Cancelar todo o pedido? Os horários serão liberados. Se já foi pago, faça o estorno no Mercado Pago.')) {
-      await adm(`/orders/${cancel}/cancel`, { method: 'POST' }); loadAgenda();
+    if (cancel) {
+      let refund = null;
+      if (paid === '1') {
+        if (confirm(`Cancelar o pedido de ${who} e DEVOLVER o dinheiro automaticamente?\n\n(OK = cancelar e estornar)`)) refund = true;
+        else if (confirm('Cancelar SEM devolver o dinheiro?\n\n(OK = cancelar sem estorno, Cancelar = não fazer nada)')) refund = false;
+      } else if (confirm(`Cancelar o pedido de ${who}? Ele ainda não foi pago.`)) refund = false;
+      if (refund !== null) {
+        const r = await adm(`/orders/${cancel}/cancel`, { method: 'POST', body: JSON.stringify({ refund }) });
+        if (r.refund_status === 'failed') alert(`Pedido cancelado, mas o estorno automático falhou:\n${r.admin_note}`);
+        loadAgenda();
+      }
     }
     if (unblock) { await adm(`/blocks/${unblock}`, { method: 'DELETE' }); loadAgenda(); }
     if (clear) { await adm(`/orders/${clear}/clear-note`, { method: 'POST' }); loadAgenda(); }
@@ -93,6 +115,101 @@ $('blockBtn').onclick = async () => {
     $('blockErr').textContent = r.created ? '' : 'Nenhum horário bloqueado (já estavam ocupados).';
     loadAgenda();
   } catch (err) { $('blockErr').textContent = err.message; }
+};
+
+// ---------- Mensalistas ----------
+const thisMonth = () => today.slice(0, 7);
+const nextMonth = () => { const [y, m] = today.split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; };
+const monthPt = (p) => { const [y, m] = p.split('-'); return `${m}/${y}`; };
+
+async function loadPlans() {
+  const plans = await adm('/plans');
+  $('plans').innerHTML = !plans.length ? '<tr><td class="muted">Nenhum mensalista cadastrado.</td></tr>'
+    : '<tr><th>Mensalista</th><th>Horário fixo</th><th>Período</th><th>Mensal</th><th>Cobranças</th><th></th></tr>' + plans.map((p) => `<tr>
+      <td>${esc(p.customer_name)}<br><small class="muted">${esc(fmtPhone(p.customer_phone))}</small></td>
+      <td>${esc(p.description)}${p.note ? `<br><small class="muted">${esc(p.note)}</small>` : ''}</td>
+      <td>${fmtDate(p.start_date)}<br>a ${fmtDate(p.end_date)}</td>
+      <td>${brl(p.monthly_price_cents)}</td>
+      <td><div class="chips">${p.charges.map((c) => `<span class="status ${c.status}" title="${STATUS_PT[c.status]}">${monthPt(c.period)} ${c.status === 'paid' ? '✓' : '…'}</span>`).join('') || '<span class="muted">—</span>'}</div></td>
+      <td><div class="row" style="flex-wrap:nowrap">
+        <select data-period="${p.id}" style="width:auto"><option value="${thisMonth()}">${monthPt(thisMonth())}</option><option value="${nextMonth()}">${monthPt(nextMonth())}</option></select>
+        <button class="btn small" data-charge="${p.id}">Cobrar</button>
+        ${p.charges.filter((c) => c.status === 'pending').map((c) => `<button class="btn secondary small" data-markpaid="${c.id}" title="Recebeu em dinheiro/Pix direto">Recebido ${monthPt(c.period)}</button>`).join('')}
+        <button class="btn danger small" data-endplan="${p.id}" data-who="${esc(p.customer_name)}">Encerrar</button>
+      </div></td></tr>`).join('');
+}
+
+document.addEventListener('click', async (e) => {
+  const { charge, endplan, markpaid, who } = e.target.dataset;
+  try {
+    if (charge) {
+      const period = document.querySelector(`[data-period="${charge}"]`).value;
+      e.target.disabled = true;
+      const r = await adm(`/plans/${charge}/charge`, { method: 'POST', body: JSON.stringify({ period }) });
+      alert(r.whatsapp_status === 'failed'
+        ? `Link gerado, mas o WhatsApp falhou. Envie manualmente:\n${r.payment_url}`
+        : `Cobrança enviada pelo WhatsApp.\nLink: ${r.payment_url}`);
+      e.target.disabled = false;
+      loadPlans(); loadWhatsApp();
+    }
+    if (markpaid && confirm('Confirmar que esta mensalidade foi paga fora do sistema (dinheiro/Pix direto)?')) {
+      await adm(`/orders/${markpaid}/mark-paid`, { method: 'POST' }); loadPlans();
+    }
+    if (endplan && confirm(`Encerrar o plano de ${who}? Os horários futuros serão liberados para reserva.`)) {
+      const r = await adm(`/plans/${endplan}`, { method: 'DELETE' });
+      alert(`${r.released} horário(s) liberado(s).`); loadPlans(); loadAgenda();
+    }
+  } catch (err) { alert(err.message); e.target.disabled = false; }
+});
+
+$('planSave').onclick = async () => {
+  const f = $('planForm');
+  if (!f.reportValidity()) return;
+  const body = Object.fromEntries(new FormData(f));
+  body.monthly_price_cents = Math.round(Number(body.price) * 100);
+  $('planErr').textContent = ''; $('planResult').innerHTML = '';
+  try {
+    const r = await adm('/plans', { method: 'POST', body: JSON.stringify(body) });
+    $('planResult').innerHTML = `✅ Mensalista cadastrado: ${r.created} horário(s) reservado(s).`
+      + (r.conflicts.length ? `<br><b style="color:var(--danger)">Já ocupados (não reservados):</b> ${r.conflicts.map(esc).join(', ')}` : '');
+    f.name.value = ''; f.phone.value = ''; f.note.value = '';
+    loadPlans(); loadAgenda();
+  } catch (err) { $('planErr').textContent = err.message; }
+};
+
+// ---------- WhatsApp ----------
+const PROVIDER_PT = {
+  log: '⚠️ <b>Modo de teste</b>: as mensagens <u>não</u> são enviadas, só ficam registradas abaixo. Configure a Z-API ou a API oficial do WhatsApp (veja o README).',
+  zapi: '✅ Enviando pela <b>Z-API</b>.',
+  meta: '✅ Enviando pela <b>API oficial do WhatsApp (Meta)</b>.',
+};
+const KIND_PT = { confirmacao: 'Confirmação', lembrete: 'Lembrete', cancelamento: 'Cancelamento', mensalidade: 'Cobrança', mensalidade_paga: 'Mensalidade paga', teste: 'Teste' };
+const NSTATUS = { sent: ['paid', 'Enviada'], failed: ['failed', 'Falhou'], pending: ['pending', 'Enviando'] };
+
+async function loadWhatsApp() {
+  const d = await adm('/notifications');
+  $('waProvider').innerHTML = PROVIDER_PT[d.provider] || d.provider;
+  NSTATUS.sent[1] = d.provider === 'log' ? 'Simulada' : 'Enviada';
+  $('waList').innerHTML = !d.items.length ? '<tr><td class="muted">Nenhuma mensagem ainda.</td></tr>'
+    : '<tr><th>Quando</th><th>Para</th><th>Tipo</th><th>Situação</th><th>Mensagem</th></tr>' + d.items.map((n) => `<tr>
+      <td>${new Date(n.created_at.replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+      <td>${esc(fmtPhone(n.phone))}</td><td>${KIND_PT[n.kind] || esc(n.kind)}</td>
+      <td><span class="status ${NSTATUS[n.status][0]}">${NSTATUS[n.status][1]}</span>
+        ${n.status === 'failed' ? `<br><small class="muted">${esc(n.error)}</small><br><button class="btn secondary small" data-retry="${n.id}">Tentar de novo</button>` : ''}</td>
+      <td><details class="msg"><summary>ver</summary><pre>${esc(n.body)}</pre></details></td></tr>`).join('');
+  $('waList').querySelectorAll('[data-retry]').forEach((b) => (b.onclick = async () => {
+    b.disabled = true; await adm(`/notifications/${b.dataset.retry}/retry`, { method: 'POST' }); loadWhatsApp();
+  }));
+}
+
+$('waTestForm').onsubmit = async (e) => {
+  e.preventDefault();
+  try {
+    const r = await adm('/notifications/test', { method: 'POST', body: JSON.stringify({ phone: $('waTestPhone').value }) });
+    $('waTestMsg').textContent = r.status !== 'sent' ? `Falhou: ${r.error}`
+      : $('waProvider').textContent.includes('Modo de teste') ? 'Modo de teste: a mensagem foi só registrada abaixo, não foi enviada.' : 'Mensagem enviada! Confira seu WhatsApp.';
+    loadWhatsApp();
+  } catch (err) { $('waTestMsg').textContent = err.message; }
 };
 
 // ---------- Preços ----------
@@ -189,12 +306,13 @@ async function loadCourts() {
     b.textContent = 'Salvo ✓'; setTimeout(() => (b.textContent = 'Salvar'), 1500);
   }));
   const s = await adm('/settings');
-  for (const [k, v] of Object.entries(s)) if ($('setForm')[k]) $('setForm')[k].value = v;
+  for (const [k, v] of Object.entries(s)) if ($('setForm')[k]) $('setForm')[k].value = v ?? '';
 }
 
 $('setSave').onclick = async () => {
   const body = Object.fromEntries(new FormData($('setForm')));
-  await adm('/settings', { method: 'PUT', body: JSON.stringify(body) });
+  try { await adm('/settings', { method: 'PUT', body: JSON.stringify(body) }); }
+  catch (err) { $('setMsg').textContent = err.message; return; }
   $('setMsg').textContent = 'Configurações salvas.';
   setTimeout(() => ($('setMsg').textContent = ''), 2000);
 };

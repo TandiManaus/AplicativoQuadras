@@ -8,8 +8,8 @@
 </head>
 <body>
   <header class="top">
-    <h1 id="biz">Reserve sua quadra</h1>
-    <p>Escolha o dia, os horários e pague online.</p>
+    <div><h1 id="biz">Reserve sua quadra</h1><p>Escolha o dia, os horários e pague online.</p></div>
+    <a class="nav" href="minhas-reservas.html">Minhas reservas</a>
   </header>
   <main>
     <section class="card">
@@ -38,11 +38,14 @@
       <h2>3. Seus dados e pagamento</h2>
       <ul class="cart-items" id="cartItems"></ul>
       <p class="muted" id="cartEmpty">Nenhum horário selecionado ainda.</p>
-      <form class="fields" id="form" autocomplete="on">
-        <label>Nome completo<input name="name" required minlength="3" autocomplete="name"></label>
-        <label>WhatsApp (com DDD)<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321"></label>
-        <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
-      </form>
+      <div id="loginBox"></div>
+      <div id="profileBox" class="hidden">
+        <p class="muted" style="margin:0 0 8px">WhatsApp: <b id="whoPhone"></b> · <a href="#" id="logout">sair</a></p>
+        <form class="fields" id="form" autocomplete="on">
+          <label>Nome completo<input name="name" required minlength="3" autocomplete="name"></label>
+          <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
+        </form>
+      </div>
       <div class="row" style="justify-content:space-between;margin-top:14px">
         <div>Total: <span class="total" id="total">R$ 0,00</span></div>
         <button class="btn" id="payBtn" disabled>Reservar e pagar</button>

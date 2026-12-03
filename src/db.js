@@ -13,7 +13,23 @@ function openDb(file = DB_PATH) {
   return db;
 }
 
+// Migrações versionadas: cada função roda uma única vez (controle via PRAGMA user_version).
+// Nunca altere uma migração já publicada — crie uma nova no fim da lista.
+const MIGRATIONS = [schemaV1, schemaV2];
+
 function migrate(db) {
+  const current = db.prepare('PRAGMA user_version').get().user_version;
+  for (let v = current; v < MIGRATIONS.length; v++) {
+    db.exec('BEGIN');
+    try {
+      MIGRATIONS[v](db);
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+  }
+}
+
+function schemaV1(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS settings (
       key   TEXT PRIMARY KEY,
@@ -79,6 +95,79 @@ function migrate(db) {
   `);
 }
 
+// v2: clientes com login por WhatsApp, notificações, cancelamento/estorno e mensalistas.
+function schemaV2(db) {
+  db.exec(`
+    CREATE TABLE customers (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      phone      TEXT NOT NULL UNIQUE,   -- só dígitos, com DDI (ex.: 5592991234567)
+      name       TEXT NOT NULL DEFAULT '',
+      email      TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE login_codes (
+      phone      TEXT PRIMARY KEY,
+      code_hash  TEXT NOT NULL,
+      expires_at TEXT NOT NULL,
+      attempts   INTEGER NOT NULL DEFAULT 0,
+      sent_at    TEXT NOT NULL
+    );
+
+    CREATE TABLE sessions (
+      token_hash  TEXT PRIMARY KEY,
+      customer_id INTEGER NOT NULL REFERENCES customers(id) ON DELETE CASCADE,
+      expires_at  TEXT NOT NULL
+    );
+
+    CREATE TABLE notifications (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      dedupe_key TEXT UNIQUE,            -- evita mandar a mesma mensagem duas vezes
+      phone      TEXT NOT NULL,
+      kind       TEXT NOT NULL,
+      body       TEXT NOT NULL,
+      template   TEXT,                   -- JSON do template (WhatsApp oficial)
+      status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','sent','failed')),
+      attempts   INTEGER NOT NULL DEFAULT 0,
+      error      TEXT,
+      provider   TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      sent_at    TEXT
+    );
+    CREATE INDEX ix_notifications_status ON notifications(status, attempts);
+
+    -- Mensalistas: horário fixo semanal.
+    CREATE TABLE fixed_plans (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      customer_id         INTEGER NOT NULL REFERENCES customers(id),
+      court_id            INTEGER NOT NULL REFERENCES courts(id),
+      weekday             INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+      start_hour          INTEGER NOT NULL,
+      duration            INTEGER NOT NULL DEFAULT 1,
+      start_date          TEXT NOT NULL,
+      end_date            TEXT NOT NULL,
+      monthly_price_cents INTEGER NOT NULL,
+      note                TEXT NOT NULL DEFAULT '',
+      active              INTEGER NOT NULL DEFAULT 1,
+      created_at          TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    ALTER TABLE orders ADD COLUMN customer_id INTEGER REFERENCES customers(id);
+    ALTER TABLE orders ADD COLUMN kind TEXT NOT NULL DEFAULT 'avulsa';   -- 'avulsa' | 'mensalidade'
+    ALTER TABLE orders ADD COLUMN plan_id INTEGER REFERENCES fixed_plans(id);
+    ALTER TABLE orders ADD COLUMN period TEXT;                           -- 'YYYY-MM' da mensalidade
+    ALTER TABLE orders ADD COLUMN payment_id TEXT;                       -- id do pagamento aprovado
+    ALTER TABLE orders ADD COLUMN cancelled_at TEXT;
+    ALTER TABLE orders ADD COLUMN cancelled_by TEXT;                     -- 'cliente' | 'admin'
+    ALTER TABLE orders ADD COLUMN refund_status TEXT;                    -- null | 'refunded' | 'failed'
+    ALTER TABLE orders ADD COLUMN refund_cents INTEGER;
+    ALTER TABLE slots  ADD COLUMN plan_id INTEGER REFERENCES fixed_plans(id);
+
+    CREATE INDEX ix_orders_customer ON orders(customer_id, created_at);
+    CREATE INDEX ix_slots_plan ON slots(plan_id, date);
+  `);
+}
+
 function seed(db) {
   const defaults = {
     open_hour: '6',
@@ -86,6 +175,9 @@ function seed(db) {
     hold_minutes: '15',
     max_days_ahead: '30',
     business_name: 'Clube de Tênis',
+    cancel_min_hours: '24',   // cliente pode cancelar (com estorno) até X horas antes
+    reminder_hours: '3',      // lembrete por WhatsApp X horas antes (0 = desligado)
+    club_phone: '',           // WhatsApp do clube, mostrado nas mensagens
   };
   const ins = db.prepare('INSERT OR IGNORE INTO settings(key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) ins.run(k, v);
@@ -118,6 +210,9 @@ function getSettings(db) {
     hold_minutes: Number(s.hold_minutes),
     max_days_ahead: Number(s.max_days_ahead),
     business_name: s.business_name,
+    cancel_min_hours: Number(s.cancel_min_hours),
+    reminder_hours: Number(s.reminder_hours),
+    club_phone: s.club_phone,
   };
 }
 
@@ -136,4 +231,4 @@ function expireStale(db) {
   return stale.length;
 }
 
-module.exports = { openDb, getSettings, expireStale };
+module.exports = { openDb, getSettings, expireStale, MIGRATIONS };

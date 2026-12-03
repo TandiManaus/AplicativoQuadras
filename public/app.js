@@ -1,4 +1,4 @@
-const state = { config: null, date: null, data: null, cart: new Map() };
+const state = { config: null, date: null, data: null, cart: new Map(), customer: null };
 const $ = (id) => document.getElementById(id);
 const key = (s) => `${s.court_id}|${s.date}|${s.hour}`;
 
@@ -6,13 +6,30 @@ async function init() {
   state.config = await api('/api/config');
   document.title = `Reservas — ${state.config.business_name}`;
   $('biz').textContent = state.config.business_name;
-  $('holdInfo').textContent = `Os horários ficam reservados por ${state.config.hold_minutes} minutos enquanto você paga. Pagamento via Pix ou cartão.`;
+  $('holdInfo').textContent = `Os horários ficam reservados por ${state.config.hold_minutes} minutos enquanto você paga. Pagamento via Pix ou cartão. A confirmação chega no seu WhatsApp.`;
   $('datePick').min = state.config.today;
   $('datePick').max = state.config.max_date;
   $('datePick').addEventListener('change', (e) => e.target.value && selectDate(e.target.value));
   renderDays();
   selectDate(state.config.today);
+  setCustomer(await currentCustomer());
 }
+
+function setCustomer(c) {
+  state.customer = c;
+  $('loginBox').classList.toggle('hidden', !!c);
+  $('profileBox').classList.toggle('hidden', !c);
+  if (c) {
+    $('whoPhone').textContent = fmtPhone(c.phone);
+    if (c.name && !$('form').name.value) $('form').name.value = c.name;
+    if (c.email && !$('form').email.value) $('form').email.value = c.email;
+  } else {
+    loginWidget($('loginBox'), setCustomer);
+  }
+  renderCart();
+}
+
+$('logout').onclick = async (e) => { e.preventDefault(); await logoutCustomer(); setCustomer(null); };
 
 function renderDays() {
   const el = $('days');
@@ -80,7 +97,7 @@ function renderCart() {
     <span>${brl(it.price_cents)} <button data-k="${key(it)}" title="Remover">✕</button></span></li>`).join('');
   $('cartItems').querySelectorAll('button').forEach((b) => (b.onclick = () => toggle(b.dataset.k)));
   $('total').textContent = brl(items.reduce((a, i) => a + i.price_cents, 0));
-  $('payBtn').disabled = items.length === 0;
+  $('payBtn').disabled = items.length === 0 || !state.customer;
   const total = items.reduce((a, i) => a + i.price_cents, 0);
   $('barText').textContent = `${items.length} horário${items.length > 1 ? 's' : ''} · ${brl(total)}`;
   updateBar();
@@ -103,7 +120,7 @@ $('payBtn').onclick = async () => {
   $('payBtn').disabled = true;
   $('err').textContent = '';
   try {
-    const r = await api('/api/orders', {
+    const r = await apiAuth('/api/orders', {
       method: 'POST',
       body: JSON.stringify({ ...fd, slots: [...state.cart.values()].map(({ court_id, date, hour }) => ({ court_id, date, hour })) }),
     });
@@ -111,6 +128,7 @@ $('payBtn').onclick = async () => {
   } catch (e) {
     $('err').textContent = e.message;
     $('payBtn').disabled = false;
+    if (e.status === 401) setCustomer(null);
     if (e.status === 409) { state.cart.clear(); renderCart(); selectDate(state.date); }
   }
 };

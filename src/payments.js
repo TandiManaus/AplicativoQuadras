@@ -21,6 +21,7 @@ function mock() {
     },
     // No modo simulado a confirmação vem do botão da página de pagamento.
     async fetchPayment() { return null; },
+    async refund() { return { ok: true }; },
   };
 }
 
@@ -40,7 +41,7 @@ function mercadoPago(token, publicUrl) {
           currency_id: 'BRL',
           unit_price: it.price_cents / 100,
         })),
-        payer: { name: order.customer_name, email: order.customer_email },
+        payer: { name: order.customer_name, ...(order.customer_email ? { email: order.customer_email } : {}) },
         external_reference: order.id,
         notification_url: `${base}/api/webhooks/mercadopago`,
         back_urls: {
@@ -65,7 +66,7 @@ function mercadoPago(token, publicUrl) {
       const res = await fetch(`${MP_API}/v1/payments/${encodeURIComponent(paymentId)}`, { headers });
       if (!res.ok) throw new Error(`Mercado Pago: ${res.status}`);
       const p = await res.json();
-      return { orderId: p.external_reference, approved: p.status === 'approved', status: p.status, amount: p.transaction_amount };
+      return { id: String(p.id), orderId: p.external_reference, approved: p.status === 'approved', status: p.status, amount: p.transaction_amount };
     },
     /** Procura pagamentos aprovados de um pedido (usado ao voltar do checkout). */
     async findApprovedForOrder(orderId) {
@@ -73,7 +74,17 @@ function mercadoPago(token, publicUrl) {
       const res = await fetch(url, { headers });
       if (!res.ok) return null;
       const { results = [] } = await res.json();
-      return results[0] ? { orderId, approved: true, amount: results[0].transaction_amount } : null;
+      return results[0] ? { id: String(results[0].id), orderId, approved: true, amount: results[0].transaction_amount } : null;
+    },
+    /** Estorno total ou parcial (valor em centavos) de um pagamento aprovado. */
+    async refund(paymentId, amountCents) {
+      const res = await fetch(`${MP_API}/v1/payments/${encodeURIComponent(paymentId)}/refunds`, {
+        method: 'POST',
+        headers: { ...headers, 'X-Idempotency-Key': `refund-${paymentId}-${amountCents}` },
+        body: JSON.stringify(amountCents != null ? { amount: amountCents / 100 } : {}),
+      });
+      if (!res.ok) throw new Error(`Mercado Pago estorno: ${res.status} ${(await res.text()).slice(0, 300)}`);
+      return { ok: true };
     },
   };
 }

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Minhas reservas</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div><h1>Minhas reservas</h1><p id="who">Entre com seu WhatsApp para ver suas reservas.</p></div>
+    <a class="nav" href="/">Nova reserva</a>
+  </header>
+  <main style="max-width:760px">
+    <section class="card hidden" id="loginCard"><h2>Entrar</h2><div id="loginBox"></div></section>
+    <div id="content" class="hidden">
+      <section class="card hidden" id="plansCard"><h2>Seus horários fixos (mensalista)</h2><div id="plans"></div></section>
+      <section class="card"><h2>Próximos jogos</h2><div id="upcoming"></div></section>
+      <section class="card"><h2>Histórico</h2><div id="past"></div></section>
+      <p class="center"><a href="#" id="logout">Sair</a></p>
+    </div>
+  </main>
+  <script src="common.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const REFUND_PT = { refunded: 'Valor estornado', failed: 'Estorno em andamento pela equipe' };
+
+    async function start() {
+      const c = await currentCustomer();
+      $('loginCard').classList.toggle('hidden', !!c);
+      $('content').classList.toggle('hidden', !c);
+      if (!c) { $('who').textContent = 'Entre com seu WhatsApp para ver suas reservas.'; loginWidget($('loginBox'), start); return; }
+      $('who').textContent = `${c.name || 'Olá!'} · ${fmtPhone(c.phone)}`;
+      load();
+    }
+
+    function orderCard(o) {
+      const title = o.kind === 'mensalidade' ? `Mensalidade ${o.period.split('-').reverse().join('/')}` : `Reserva ${o.id.slice(0, 8).toUpperCase()}`;
+      const actions = [];
+      if (o.payment_url) actions.push(`<a class="btn small" style="text-decoration:none" href="${esc(o.payment_url)}">Pagar agora</a>`);
+      if (o.can_cancel) actions.push(`<button class="btn danger small" data-cancel="${o.id}" data-refund="${o.cancel_refund ? 1 : 0}" data-total="${o.total_cents}">Cancelar</button>`);
+      return `<div class="order">
+        <header><b>${title}</b><span class="status ${o.status}">${STATUS_PT[o.status]}</span></header>
+        ${o.slots.length ? `<ul>${o.slots.map((s) => `<li>${esc(s.court_name)} — ${WEEKDAYS[weekday(s.date)]} ${fmtDate(s.date)}, ${hh(s.hour)}–${hh(s.hour + 1)}</li>`).join('')}</ul>` : ''}
+        <div class="row" style="justify-content:space-between">
+          <span>Total: <b>${brl(o.total_cents)}</b>${o.refund_status ? ` · <span class="status ${o.refund_status}">${REFUND_PT[o.refund_status]}</span>` : ''}</span>
+          <span class="row">${actions.join('')}</span>
+        </div>
+        ${o.status === 'paid' && !o.can_cancel && o.cancel_reason && o.kind === 'avulsa' && isUpcoming(o) ? `<p class="muted" style="font-size:.8rem;margin:6px 0 0">${esc(o.cancel_reason)}</p>` : ''}
+      </div>`;
+    }
+
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const isUpcoming = (o) => o.slots.some((s) => s.date >= todayStr());
+
+    async function load() {
+      try {
+        const d = await apiAuth('/api/me/orders');
+        $('plansCard').classList.toggle('hidden', !d.plans.length);
+        $('plans').innerHTML = d.plans.map((p) => `<div class="order"><b>${esc(p.court_name)}</b> — toda ${WEEKDAYS[p.weekday].toLowerCase()}, ${hh(p.start_hour)}–${hh(p.start_hour + p.duration)}
+          <br><span class="muted">De ${fmtDate(p.start_date)} até ${fmtDate(p.end_date)} · ${brl(p.monthly_price_cents)}/mês</span></div>`).join('');
+        const active = d.orders.filter((o) => (o.status === 'paid' || o.status === 'pending') && (o.kind === 'mensalidade' ? o.status === 'pending' : isUpcoming(o)));
+        const rest = d.orders.filter((o) => !active.includes(o));
+        $('upcoming').innerHTML = active.map(orderCard).join('') || '<p class="muted">Nenhum jogo marcado. <a href="/">Reservar agora</a></p>';
+        $('past').innerHTML = rest.map(orderCard).join('') || '<p class="muted">Nada por aqui ainda.</p>';
+        const policy = `Cancelamentos com estorno integral até ${d.cancel_min_hours}h antes do jogo.`;
+        $('upcoming').insertAdjacentHTML('beforeend', `<p class="muted" style="font-size:.8rem">${policy}</p>`);
+      } catch (e) {
+        if (e.status === 401) return start();
+        $('upcoming').innerHTML = `<p class="error">${esc(e.message)}</p>`;
+      }
+    }
+
+    document.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-cancel]');
+      if (!b) return;
+      const msg = b.dataset.refund === '1'
+        ? `Cancelar esta reserva? O valor de ${brl(Number(b.dataset.total))} será devolvido integralmente.`
+        : 'Cancelar esta reserva? Ela ainda não foi paga, então nada será cobrado.';
+      if (!confirm(msg)) return;
+      b.disabled = true;
+      try { await apiAuth(`/api/me/orders/${b.dataset.cancel}/cancel`, { method: 'POST' }); load(); }
+      catch (err) { alert(err.message); b.disabled = false; }
+    });
+
+    $('logout').onclick = async (e) => { e.preventDefault(); await logoutCustomer(); start(); };
+    start();
+  </script>
+</body>
+</html>

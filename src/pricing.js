@@ -1,4 +1,5 @@
-const TZ = 'America/Sao_Paulo';
+// Fuso do clube (ex.: America/Manaus, America/Sao_Paulo). Define o que é "hoje" e "agora".
+const TZ = process.env.CLUB_TIMEZONE || 'America/Sao_Paulo';
 
 /** Dia da semana (0=domingo) de uma data YYYY-MM-DD, independente de fuso. */
 function weekdayOf(date) {
@@ -55,3 +56,30 @@ function priceFor(rules, court, date, hour) {
 }
 
 module.exports = { TZ, weekdayOf, nowLocal, addDays, isValidDate, priceFor };
+
+/** Diferença (em minutos) entre o fuso do clube e UTC num dado instante. */
+function tzOffsetMinutes(instant) {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'longOffset' })
+    .formatToParts(instant).find((p) => p.type === 'timeZoneName').value; // ex.: "GMT-04:00"
+  const m = name.match(/GMT([+-])(\d{2}):?(\d{2})?/);
+  if (!m) return 0;
+  return (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] || 0));
+}
+
+/** Instante (Date) em que começa o horário `hour` do dia `date` no fuso do clube. */
+function slotStart(date, hour) {
+  const [y, mo, d] = date.split('-').map(Number);
+  const asUtc = Date.UTC(y, mo - 1, d, hour);
+  return new Date(asUtc - tzOffsetMinutes(new Date(asUtc)) * 60_000);
+}
+
+/** Normaliza telefone brasileiro para só dígitos com DDI 55. Retorna null se inválido. */
+function normalizePhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.length === 10 || d.length === 11) d = '55' + d;
+  if (!/^55\d{10,11}$/.test(d)) return null;
+  return d;
+}
+
+module.exports.slotStart = slotStart;
+module.exports.normalizePhone = normalizePhone;
