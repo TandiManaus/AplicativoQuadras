@@ -15,7 +15,7 @@ function openDb(file = DB_PATH) {
 
 // Migrações versionadas: cada função roda uma única vez (controle via PRAGMA user_version).
 // Nunca altere uma migração já publicada — crie uma nova no fim da lista.
-const MIGRATIONS = [schemaV1, schemaV2, schemaV3];
+const MIGRATIONS = [schemaV1, schemaV2, schemaV3, schemaV4];
 
 function migrate(db) {
   const current = db.prepare('PRAGMA user_version').get().user_version;
@@ -216,6 +216,19 @@ function schemaV3(db) {
   COURTS.forEach(([name, surface], i) => {
     up.run(name, i + 1, `Quadra ${i + 1} (${surface === 'saibro' ? 'Saibro' : 'Cimento'})`);
   });
+}
+
+// v4: logo do clube e espaços de anunciantes (imagem guardada no próprio banco).
+function schemaV4(db) {
+  db.exec(`
+    CREATE TABLE branding (
+      slot       TEXT PRIMARY KEY CHECK (slot IN ('logo','anunciante1','anunciante2','anunciante3')),
+      image      TEXT NOT NULL,          -- data URL (png/jpeg/webp), já reduzida no navegador
+      name       TEXT NOT NULL DEFAULT '',
+      url        TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
 }
 
 function getSettings(db) {

@@ -242,6 +242,26 @@ test('mensalista: reserva semanal, conflitos e cobrança', async (t) => {
   assert.equal(del.body.released, 3);
 });
 
+test('logo e anunciantes', async (t) => {
+  const { server, call } = setup(); t.after(() => server.close());
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  assert.deepEqual((await call('GET', '/api/branding')).body, { logo: null, sponsors: [] });
+  assert.equal((await call('PUT', '/api/admin/branding/logo', { image: png })).status, 401);
+  assert.equal((await call('PUT', '/api/admin/branding/logo', { image: png }, { admin: true })).status, 200);
+  assert.equal((await call('PUT', '/api/admin/branding/anunciante2', { image: png, name: 'Loja X', url: 'lojax.com.br' }, { admin: true })).status, 200);
+  // só imagens; nada de svg/html; links só http(s)
+  assert.equal((await call('PUT', '/api/admin/branding/anunciante1', { image: 'data:image/svg+xml;base64,PHN2Zz4=' }, { admin: true })).status, 400);
+  assert.equal((await call('PUT', '/api/admin/branding/anunciante1', { image: png, url: 'javascript:alert(1)' }, { admin: true })).status, 400);
+  assert.equal((await call('PUT', '/api/admin/branding/outro', { image: png }, { admin: true })).status, 404);
+  const b = (await call('GET', '/api/branding')).body;
+  assert.equal(b.logo.image, png);
+  assert.equal(b.sponsors.length, 1);
+  const x = b.sponsors.find((s) => s.slot === 'anunciante2');
+  assert.equal(x.url, 'https://lojax.com.br');
+  await call('DELETE', '/api/admin/branding/logo', null, { admin: true });
+  assert.equal((await call('GET', '/api/branding')).body.logo, null);
+});
+
 test('validações e bloqueios do admin', async (t) => {
   const { server, call, login } = setup(); t.after(() => server.close());
   const token = await login();

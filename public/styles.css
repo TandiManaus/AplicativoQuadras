@@ -98,3 +98,25 @@ table.list th, table.list td { text-align: left; padding: 8px 6px; border-bottom
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
 details.msg summary { cursor: pointer; }
 details.msg pre { white-space: pre-wrap; font: inherit; font-size: .85rem; background: var(--bg); padding: 8px; border-radius: 8px; margin: 6px 0 0; }
+
+/* Logo 2×2 cm no cabeçalho e anunciantes 3×3 cm */
+header.top > div:not(.logo) { margin-right: auto; }
+header.top .logo { flex: 0 0 auto; width: 2cm; height: 2cm; border-radius: 10px; background: #fff; display: grid; place-items: center; overflow: hidden; }
+header.top .logo img { width: 100%; height: 100%; object-fit: contain; }
+.logo.empty, .ad.empty { border: 2px dashed currentColor; background: transparent; color: inherit; font-size: .7rem; line-height: 1.2; text-align: center; opacity: .85; }
+header.top .logo.empty { background: rgba(255,255,255,.12); }
+.sponsors { text-align: center; }
+.ads-title { margin: 0 0 8px; font-size: .75rem; color: var(--muted); }
+.ads { display: flex; gap: 8px; justify-content: center; }
+.ad { width: min(3cm, calc((100% - 16px) / 3)); aspect-ratio: 1; border: 1px solid var(--line); border-radius: 10px; background: #fff; overflow: hidden; display: grid; place-items: center; color: var(--muted); text-decoration: none; }
+.ad img { width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 600px) { header.top .logo { width: 1.6cm; height: 1.6cm; } }
+
+.brand-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.brand-slot { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 8px; align-content: start; }
+.brand-slot h3 { margin: 0; font-size: .95rem; }
+.brand-prev { border: 2px dashed var(--line); border-radius: 10px; background: #fff; display: grid; place-items: center; overflow: hidden; color: var(--muted); font-size: .75rem; text-align: center; }
+.brand-prev img { width: 100%; height: 100%; object-fit: contain; }
+.brand-prev.logo-size { width: 2cm; height: 2cm; }
+.brand-prev.ad-size { width: 3cm; height: 3cm; }
+.brand-slot input[type=file] { padding: 6px; font-size: .85rem; }

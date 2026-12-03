@@ -27,7 +27,7 @@ function createApp({
 } = {}) {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '1mb' })); // imagens do logo/anunciantes
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
   const notifier = createNotifier(db, whatsapp);
@@ -69,6 +69,16 @@ function createApp({
   }
 
   app.get('/healthz', (req, res) => { db.prepare('SELECT 1').get(); res.json({ ok: true }); });
+
+  // Logo e anunciantes (públicos). Só devolve os espaços preenchidos.
+  app.get('/api/branding', (req, res) => {
+    const rows = db.prepare('SELECT slot, image, name, url FROM branding').all();
+    const by = Object.fromEntries(rows.map((r) => [r.slot, r]));
+    res.json({
+      logo: by.logo ? { image: by.logo.image, name: by.logo.name } : null,
+      sponsors: ['anunciante1', 'anunciante2', 'anunciante3'].filter((k) => by[k]).map((k) => ({ slot: k, image: by[k].image, name: by[k].name, url: by[k].url })),
+    });
+  });
 
   app.get('/api/config', (req, res) => {
     const s = getSettings(db);

@@ -8,6 +8,7 @@
  */
 (function () {
   'use strict';
+  window.DEMO_MODE = true; // mostra os espaços de logo/anunciantes mesmo vazios
   const STORE_KEY = 'quadras-demo-db-v1';
   const MSG_KEY = 'quadras-demo-msgs-v1';
   const ADMIN_PASSWORD = 'demo';

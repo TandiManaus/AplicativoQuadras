@@ -97,3 +97,29 @@ function loginWidget(el, onLogged) {
   };
   showPhone();
 }
+
+// ---------- Logo do clube (2×2 cm) e anunciantes (3×3 cm) ----------
+// Logo: entra no cabeçalho de toda página. Anunciantes: em todo elemento com [data-sponsors].
+// Na demonstração (window.DEMO_MODE) os espaços vazios aparecem marcados, para mostrar onde ficam.
+async function renderBranding() {
+  let b;
+  try { b = await api('/api/branding'); } catch { return; }
+  const demo = !!window.DEMO_MODE;
+  const header = document.querySelector('header.top');
+  if (header && !header.querySelector('.logo') && (b.logo || demo)) {
+    const box = document.createElement('div');
+    box.className = 'logo' + (b.logo ? '' : ' empty');
+    box.innerHTML = b.logo ? `<img src="${esc(b.logo.image)}" alt="${esc(b.logo.name || 'Logo do clube')}">` : '<span>Seu logo<br>2×2 cm</span>';
+    header.prepend(box);
+  }
+  document.querySelectorAll('[data-sponsors]').forEach((el) => {
+    const items = b.sponsors.map((s) => {
+      const img = `<img src="${esc(s.image)}" alt="${esc(s.name || 'Anunciante')}">`;
+      return s.url ? `<a class="ad" href="${esc(s.url)}" target="_blank" rel="noopener sponsored" title="${esc(s.name)}">${img}</a>` : `<span class="ad" title="${esc(s.name)}">${img}</span>`;
+    });
+    if (demo) while (items.length < 3) items.push('<span class="ad empty">Anunciante<br>3×3 cm</span>');
+    el.hidden = !items.length;
+    el.innerHTML = items.length ? `<p class="ads-title">Apoio</p><div class="ads">${items.join('')}</div>` : '';
+  });
+}
+document.addEventListener('DOMContentLoaded', renderBranding);

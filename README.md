@@ -26,6 +26,8 @@ Vem configurado com **5 quadras de saibro + 1 de cimento** (editável no painel)
   marca como "recebido" quando pago em dinheiro e encerra o plano liberando os horários futuros.
 - **Tabela de preços**: regras por quadra/tipo de piso, dias da semana e faixa de horário, com pré-visualização.
 - **WhatsApp**: situação da integração, mensagem de teste e histórico de tudo que foi enviado (com reenvio em caso de falha).
+- **Logo e anunciantes** (em Quadras e configurações): logo 2×2 cm no topo de todas as telas e 3 espaços de
+  anunciantes 3×3 cm (com link) na página de reserva, na reserva confirmada e em Minhas reservas.
 - **Configurações**: nome do clube, horário de funcionamento, prazo para pagar, prazo de cancelamento,
   antecedência do lembrete e WhatsApp do clube (aparece no rodapé das mensagens).
 

@@ -135,6 +135,32 @@ function createAdminRouter({ db, payments, notifier, msgs, orders, adminPassword
     res.json(getSettings(db));
   });
 
+  // ---------- Logo e anunciantes ----------
+
+  const SLOTS = ['logo', 'anunciante1', 'anunciante2', 'anunciante3'];
+  const MAX_IMAGE_CHARS = 700_000; // ~500 KB de imagem
+
+  admin.put('/branding/:slot', (req, res) => {
+    const slot = req.params.slot;
+    if (!SLOTS.includes(slot)) throw new HttpError(404, 'Espaço inválido.');
+    const image = String(req.body?.image || '');
+    const name = String(req.body?.name || '').trim().slice(0, 80);
+    let url = String(req.body?.url || '').trim().slice(0, 300);
+    if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new HttpError(400, 'Envie uma imagem PNG, JPG ou WEBP.');
+    if (image.length > MAX_IMAGE_CHARS) throw new HttpError(400, 'Imagem muito grande (máximo ~500 KB).');
+    if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+    if (url) { try { new URL(url); } catch { throw new HttpError(400, 'Link inválido.'); } }
+    db.prepare(`INSERT INTO branding(slot, image, name, url, updated_at) VALUES (?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(slot) DO UPDATE SET image = excluded.image, name = excluded.name, url = excluded.url, updated_at = excluded.updated_at`)
+      .run(slot, image, name, url);
+    res.json({ ok: true });
+  });
+
+  admin.delete('/branding/:slot', (req, res) => {
+    db.prepare('DELETE FROM branding WHERE slot = ?').run(req.params.slot);
+    res.json({ ok: true });
+  });
+
   // ---------- WhatsApp ----------
 
   admin.get('/notifications', (req, res) => {

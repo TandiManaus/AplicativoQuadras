@@ -54,6 +54,7 @@ async function start() {
   loadCourts();
   loadPlans();
   loadWhatsApp();
+  loadBranding();
 }
 
 // ---------- Abas ----------
@@ -318,3 +319,91 @@ $('setSave').onclick = async () => {
 };
 
 if (token) adm('/settings').then(start).catch(() => {});
+
+
+// ---------- Logo e anunciantes ----------
+const BRAND_SLOTS = [
+  { slot: 'logo', title: 'Logo do clube', size: 'logo-size', px: 300, label: '2×2 cm' },
+  { slot: 'anunciante1', title: 'Anunciante 1', size: 'ad-size', px: 450, label: '3×3 cm' },
+  { slot: 'anunciante2', title: 'Anunciante 2', size: 'ad-size', px: 450, label: '3×3 cm' },
+  { slot: 'anunciante3', title: 'Anunciante 3', size: 'ad-size', px: 450, label: '3×3 cm' },
+];
+const brandDraft = {};
+
+/** Reduz a imagem no navegador (quadro quadrado, sem cortar) para não pesar o app. */
+function shrinkImage(file, max) {
+  return new Promise((resolve, reject) => {
+    if (!/^image\/(png|jpeg|webp)$/.test(file.type)) return reject(new Error('Use uma imagem PNG, JPG ou WEBP.'));
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      const png = file.type !== 'image/jpeg';
+      if (!png) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(img.src);
+      resolve(c.toDataURL(png ? 'image/png' : 'image/jpeg', 0.88));
+    };
+    img.onerror = () => reject(new Error('Não foi possível ler a imagem.'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function loadBranding() {
+  const b = await api('/api/branding');
+  const current = { logo: b.logo };
+  for (const s of b.sponsors) current[s.slot] = s;
+  $('brandSlots').innerHTML = BRAND_SLOTS.map((d) => {
+    const cur = current[d.slot];
+    brandDraft[d.slot] = cur ? { image: cur.image, name: cur.name || '', url: cur.url || '' } : { image: '', name: '', url: '' };
+    return `<div class="brand-slot" data-slot="${d.slot}">
+      <h3>${d.title} <small class="muted" style="font-weight:400">(${d.label})</small></h3>
+      <div class="brand-prev ${d.size}">${cur ? `<img src="${esc(cur.image)}" alt="">` : `vazio<br>${d.label}`}</div>
+      <input type="file" accept="image/png,image/jpeg,image/webp" data-file="${d.slot}">
+      ${d.slot === 'logo' ? '' : `<input placeholder="Nome do anunciante" data-name="${d.slot}" value="${esc(cur?.name || '')}">
+      <input placeholder="Link (opcional), ex.: loja.com.br" data-url="${d.slot}" value="${esc(cur?.url || '')}">`}
+      <div class="row"><button class="btn small" data-brandsave="${d.slot}">Salvar</button>
+        ${cur ? `<button class="btn secondary small" data-branddel="${d.slot}">Remover</button>` : ''}</div>
+      <p class="error" data-brandmsg="${d.slot}"></p>
+    </div>`;
+  }).join('');
+}
+
+document.addEventListener('change', async (e) => {
+  const slot = e.target.dataset.file;
+  if (!slot) return;
+  const def = BRAND_SLOTS.find((d) => d.slot === slot);
+  const msg = document.querySelector(`[data-brandmsg="${slot}"]`);
+  msg.textContent = '';
+  try {
+    brandDraft[slot].image = await shrinkImage(e.target.files[0], def.px);
+    document.querySelector(`[data-slot="${slot}"] .brand-prev`).innerHTML = `<img src="${brandDraft[slot].image}" alt="">`;
+    msg.style.color = 'var(--muted)'; msg.textContent = 'Pré-visualização. Clique em Salvar para publicar.';
+  } catch (err) { msg.style.color = ''; msg.textContent = err.message; }
+});
+
+document.addEventListener('click', async (e) => {
+  const save = e.target.dataset.brandsave, del = e.target.dataset.branddel;
+  if (!save && !del) return;
+  const slot = save || del;
+  const msg = document.querySelector(`[data-brandmsg="${slot}"]`);
+  try {
+    if (del) {
+      if (!confirm('Remover esta imagem?')) return;
+      await adm(`/branding/${slot}`, { method: 'DELETE' });
+    } else {
+      const d = brandDraft[slot];
+      if (!d.image) { msg.style.color = ''; msg.textContent = 'Escolha uma imagem primeiro.'; return; }
+      d.name = document.querySelector(`[data-name="${slot}"]`)?.value || '';
+      d.url = document.querySelector(`[data-url="${slot}"]`)?.value || '';
+      await adm(`/branding/${slot}`, { method: 'PUT', body: JSON.stringify(d) });
+    }
+    await loadBranding();
+    const m2 = document.querySelector(`[data-brandmsg="${slot}"]`);
+    m2.style.color = 'var(--ok)'; m2.textContent = del ? 'Removido.' : 'Salvo! Já aparece para os clientes.';
+    document.querySelector('header.top .logo')?.remove();
+    renderBranding();
+  } catch (err) { msg.style.color = ''; msg.textContent = err.message; }
+});
