@@ -6,8 +6,16 @@
   "type": "commonjs",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test"
+    "test": "node --disable-warning=ExperimentalWarning --test",
+    "demo": "node demo/build.js"
   },
-  "engines": { "node": ">=22.13" },
-  "dependencies": { "express": "^4.21.2" }
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "sql.js": "^1.12.0"
+  }
 }

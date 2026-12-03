@@ -148,6 +148,11 @@ Todo o sistema está no arquivo `/data/quadras.db`. Faça cópia diária (ex.: `
 - **Estorno que falhar** (ex.: saldo insuficiente no Mercado Pago) vira alerta no painel para fazer manualmente.
 - **Atualizações do banco** são automáticas e preservam os dados existentes.
 
+## Demonstração sem servidor
+`npm run demo` gera em `demo/dist` uma versão que roda inteira no navegador: as mesmas telas e o mesmo
+código do servidor (`src/`), com banco SQLite no navegador, pagamento e WhatsApp simulados e dados de exemplo.
+Serve para mostrar o sistema antes de contratar hospedagem, WhatsApp e Mercado Pago.
+
 ## Testes
 ```bash
 npm test
