@@ -15,7 +15,7 @@ function openDb(file = DB_PATH) {
 
 // Migrações versionadas: cada função roda uma única vez (controle via PRAGMA user_version).
 // Nunca altere uma migração já publicada — crie uma nova no fim da lista.
-const MIGRATIONS = [schemaV1, schemaV2];
+const MIGRATIONS = [schemaV1, schemaV2, schemaV3];
 
 function migrate(db) {
   const current = db.prepare('PRAGMA user_version').get().user_version;
@@ -186,8 +186,7 @@ function seed(db) {
   if (n > 0) return;
 
   const addCourt = db.prepare('INSERT INTO courts(name, surface, sort) VALUES (?, ?, ?)');
-  for (let i = 1; i <= 5; i++) addCourt.run(`Quadra ${i} (Saibro)`, 'saibro', i);
-  addCourt.run('Quadra 6 (Cimento)', 'cimento', 6);
+  COURTS.forEach(([name, surface], i) => addCourt.run(name, surface, i + 1));
 
   // Tabela inicial de preços — ajuste no painel /admin.
   const addRule = db.prepare(`INSERT INTO price_rules(label, surface, weekdays, start_hour, end_hour, price_cents)
@@ -199,6 +198,24 @@ function seed(db) {
   addRule.run('Cimento – dia útil (manhã/tarde)', 'cimento', WEEK, 6, 17, 6000);
   addRule.run('Cimento – dia útil (horário nobre)', 'cimento', WEEK, 17, 23, 9000);
   addRule.run('Cimento – fim de semana', 'cimento', WEEKEND, 6, 23, 8000);
+}
+
+// Nomes oficiais das quadras (ordem = número da quadra).
+const COURTS = [
+  ['Quadra 1 - PN Guga', 'saibro'],
+  ['Quadra 2 - PN 1', 'saibro'],
+  ['Quadra 3 - PN 2', 'saibro'],
+  ['Quadra 4 - Alof 1', 'saibro'],
+  ['Quadra 5 - Alof 2', 'saibro'],
+  ['Quadra 6 - Alof Cimento', 'cimento'],
+];
+
+// v3: aplica os nomes oficiais às quadras que ainda estão com o nome padrão da primeira versão.
+function schemaV3(db) {
+  const up = db.prepare('UPDATE courts SET name = ? WHERE sort = ? AND name = ?');
+  COURTS.forEach(([name, surface], i) => {
+    up.run(name, i + 1, `Quadra ${i + 1} (${surface === 'saibro' ? 'Saibro' : 'Cimento'})`);
+  });
 }
 
 function getSettings(db) {

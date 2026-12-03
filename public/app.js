@@ -57,10 +57,16 @@ async function selectDate(date) {
   } catch (e) { $('gridMsg').textContent = e.message; }
 }
 
+// "Quadra 1 - PN Guga" -> nome em destaque e o número menor embaixo.
+function courtHead(name) {
+  const [num, ...rest] = name.split(' - ');
+  return rest.length ? `${esc(rest.join(' - '))}<br><small class="muted" style="font-weight:400">${esc(num)}</small>` : esc(name);
+}
+
 function renderGrid() {
   const { courts, hours, date } = state.data;
   const head = `<thead><tr><th></th>${courts.map((c) =>
-    `<th>${esc(c.name.replace(/\s*\(.*\)/, ''))}<br><span class="tag ${c.surface}">${c.surface}</span></th>`).join('')}</tr></thead>`;
+    `<th>${courtHead(c.name)}<br><span class="tag ${c.surface}">${c.surface}</span></th>`).join('')}</tr></thead>`;
   const rows = hours.map((h, i) => `<tr><td class="hour">${hh(h)}</td>${courts.map((c) => {
     const s = c.slots[i];
     const k = key({ court_id: c.id, date, hour: h });

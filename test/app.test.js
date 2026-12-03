@@ -32,6 +32,14 @@ function setup({ whatsapp, payments } = {}) {
 function nextWeekday(wd, from = 1) { let d = addDays(nowLocal().date, from); while (weekdayOf(d) !== wd) d = addDays(d, 1); return d; }
 const profile = { name: 'Maria Silva', email: 'maria@example.com' };
 
+test('quadras com os nomes do clube', () => {
+  const db = openDb(':memory:');
+  assert.deepEqual(db.prepare('SELECT name, surface FROM courts ORDER BY sort').all().map((r) => `${r.name}/${r.surface}`), [
+    'Quadra 1 - PN Guga/saibro', 'Quadra 2 - PN 1/saibro', 'Quadra 3 - PN 2/saibro',
+    'Quadra 4 - Alof 1/saibro', 'Quadra 5 - Alof 2/saibro', 'Quadra 6 - Alof Cimento/cimento',
+  ]);
+});
+
 test('preços seguem quadra, dia e horário', () => {
   const db = openDb(':memory:');
   const rules = db.prepare('SELECT * FROM price_rules').all();
@@ -259,7 +267,8 @@ test('banco da versão anterior é atualizado sem perder reservas', () => {
   // banco como era criado pela 1ª versão (sem user_version)
   const raw = new DatabaseSync(file);
   MIGRATIONS[0](raw);
-  raw.exec(`INSERT INTO courts(name, surface) VALUES ('Quadra 1', 'saibro');
+  raw.exec(`INSERT INTO courts(name, surface, sort) VALUES ('Quadra 1 (Saibro)', 'saibro', 1);
+            INSERT INTO courts(name, surface, sort) VALUES ('Quadra Central', 'saibro', 2);
             INSERT INTO orders(id, customer_name, customer_phone, customer_email, total_cents, status, payment_provider, expires_at)
               VALUES ('abc', 'Ana', '92991234567', 'a@b.com', 8000, 'paid', 'mock', '2030-01-01');
             INSERT INTO slots(order_id, court_id, date, hour, price_cents, status) VALUES ('abc', 1, '2030-01-01', 8, 8000, 'paid');`);
@@ -270,6 +279,8 @@ test('banco da versão anterior é atualizado sem perder reservas', () => {
   assert.equal(o.status, 'paid');
   assert.equal(o.kind, 'avulsa');
   assert.equal(db.prepare('SELECT COUNT(*) n FROM slots').get().n, 1);
+  // nome padrão vira o nome oficial; nome personalizado no painel é mantido
+  assert.deepEqual(db.prepare('SELECT name FROM courts ORDER BY sort').all().map((r) => r.name), ['Quadra 1 - PN Guga', 'Quadra Central']);
   db.close();
   openDb(file).close(); // reabrir não reaplica migrações
 });

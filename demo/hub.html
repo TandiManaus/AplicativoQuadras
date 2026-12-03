@@ -56,7 +56,7 @@ button.reset:hover{border-color:var(--clay)}
       <h1>Experimente o app de reservas do clube</h1>
       <p class="lead">Tudo funciona de verdade aqui, mas pagamentos e mensagens de WhatsApp são simulados. As mensagens aparecem na tela, no canto inferior.</p>
     </div>
-    <div class="plan" id="plan" role="img" aria-label="Planta do clube vista de cima: quadras 1 a 5 de saibro e quadra 6 de cimento"></div>
+    <div class="plan" id="plan" role="img" aria-label="Planta do clube vista de cima: PN Guga, PN 1, PN 2, Alof 1 e Alof 2 de saibro, e Alof Cimento"></div>
   </div>
 </section>
 
@@ -113,7 +113,8 @@ button.reset:hover{border-color:var(--clay)}
 <script>
 {
   const plan = document.getElementById('plan');
-  const courts = [1, 2, 3, 4, 5, 6].map((n) => ({ n, hard: n === 6, tag: n === 1 ? 'Reservada 18h' : n === 6 ? 'Livre' : n === 3 ? 'Reservada 7h' : '' }));
+  const names = ['PN Guga', 'PN 1', 'PN 2', 'Alof 1', 'Alof 2', 'Alof Cimento'];
+  const courts = [1, 2, 3, 4, 5, 6].map((n) => ({ n, name: names[n - 1], hard: n === 6, tag: n === 1 ? 'Reservada 18h' : n === 6 ? 'Livre' : n === 3 ? 'Reservada 7h' : '' }));
 
   const courtSvg = (x, y, w, h, c) => {
     // Quadra vista de cima, em pé: 10,97 m × 23,77 m, com área de escape.
@@ -136,7 +137,7 @@ button.reset:hover{border-color:var(--clay)}
         <line x1="${cx + cwx / 2}" y1="${mid - sv}" x2="${cx + cwx / 2}" y2="${mid + sv}"/>
       </g>
       <line x1="${cx - 4}" y1="${mid}" x2="${cx + cwx + 4}" y2="${mid}" stroke="#1b1f1d" stroke-width="3"/>
-      <text x="${x + 8}" y="${y + 18}" fill="#fff">${c.n}${c.hard && w > 110 ? ' · cimento' : ''}</text>
+      <text x="${x + 8}" y="${y + 18}" fill="#fff" stroke="${edge}" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${w > 160 ? `${c.n} · ${c.name}` : c.name}</text>
       ${c.tag ? `<g transform="translate(${x + w / 2 - tagW / 2},${cy + ch * 0.68})">
         <rect width="${tagW}" height="22" rx="11" fill="${c.tag === 'Livre' ? '#ffffff' : '#1b1f1d'}"/>
         <text x="${tagW / 2}" y="15" text-anchor="middle" fill="${c.tag === 'Livre' ? '#1b1f1d' : '#ffffff'}">${c.tag}</text></g>` : ''}
