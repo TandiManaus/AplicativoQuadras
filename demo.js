@@ -8,6 +8,7 @@
  */
 (function () {
   'use strict';
+  window.DEMO_MODE = true; // mostra os espaços de logo/anunciantes mesmo vazios
   const STORE_KEY = 'quadras-demo-db-v1';
   const MSG_KEY = 'quadras-demo-msgs-v1';
   const ADMIN_PASSWORD = 'demo';
@@ -330,6 +331,32 @@ function createAdminRouter({ db, payments, notifier, msgs, orders, adminPassword
     res.json(getSettings(db));
   });
 
+  // ---------- Logo e anunciantes ----------
+
+  const SLOTS = ['logo', 'anunciante1', 'anunciante2', 'anunciante3'];
+  const MAX_IMAGE_CHARS = 700_000; // ~500 KB de imagem
+
+  admin.put('/branding/:slot', (req, res) => {
+    const slot = req.params.slot;
+    if (!SLOTS.includes(slot)) throw new HttpError(404, 'Espaço inválido.');
+    const image = String(req.body?.image || '');
+    const name = String(req.body?.name || '').trim().slice(0, 80);
+    let url = String(req.body?.url || '').trim().slice(0, 300);
+    if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new HttpError(400, 'Envie uma imagem PNG, JPG ou WEBP.');
+    if (image.length > MAX_IMAGE_CHARS) throw new HttpError(400, 'Imagem muito grande (máximo ~500 KB).');
+    if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+    if (url) { try { new URL(url); } catch { throw new HttpError(400, 'Link inválido.'); } }
+    db.prepare(`INSERT INTO branding(slot, image, name, url, updated_at) VALUES (?, ?, ?, ?, datetime('now'))
+                ON CONFLICT(slot) DO UPDATE SET image = excluded.image, name = excluded.name, url = excluded.url, updated_at = excluded.updated_at`)
+      .run(slot, image, name, url);
+    res.json({ ok: true });
+  });
+
+  admin.delete('/branding/:slot', (req, res) => {
+    db.prepare('DELETE FROM branding WHERE slot = ?').run(req.params.slot);
+    res.json({ ok: true });
+  });
+
   // ---------- WhatsApp ----------
 
   admin.get('/notifications', (req, res) => {
@@ -497,7 +524,7 @@ function openDb(file = DB_PATH) {
 
 // Migrações versionadas: cada função roda uma única vez (controle via PRAGMA user_version).
 // Nunca altere uma migração já publicada — crie uma nova no fim da lista.
-const MIGRATIONS = [schemaV1, schemaV2, schemaV3];
+const MIGRATIONS = [schemaV1, schemaV2, schemaV3, schemaV4];
 
 function migrate(db) {
   const current = db.prepare('PRAGMA user_version').get().user_version;
@@ -698,6 +725,19 @@ function schemaV3(db) {
   COURTS.forEach(([name, surface], i) => {
     up.run(name, i + 1, `Quadra ${i + 1} (${surface === 'saibro' ? 'Saibro' : 'Cimento'})`);
   });
+}
+
+// v4: logo do clube e espaços de anunciantes (imagem guardada no próprio banco).
+function schemaV4(db) {
+  db.exec(`
+    CREATE TABLE branding (
+      slot       TEXT PRIMARY KEY CHECK (slot IN ('logo','anunciante1','anunciante2','anunciante3')),
+      image      TEXT NOT NULL,          -- data URL (png/jpeg/webp), já reduzida no navegador
+      name       TEXT NOT NULL DEFAULT '',
+      url        TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
 }
 
 function getSettings(db) {
@@ -1146,7 +1186,7 @@ function createApp({
 } = {}) {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '100kb' }));
+  app.use(express.json({ limit: '1mb' })); // imagens do logo/anunciantes
   app.use(express.static(path.join(__dirname, '..', 'public')));
 
   const notifier = createNotifier(db, whatsapp);
@@ -1188,6 +1228,16 @@ function createApp({
   }
 
   app.get('/healthz', (req, res) => { db.prepare('SELECT 1').get(); res.json({ ok: true }); });
+
+  // Logo e anunciantes (públicos). Só devolve os espaços preenchidos.
+  app.get('/api/branding', (req, res) => {
+    const rows = db.prepare('SELECT slot, image, name, url FROM branding').all();
+    const by = Object.fromEntries(rows.map((r) => [r.slot, r]));
+    res.json({
+      logo: by.logo ? { image: by.logo.image, name: by.logo.name } : null,
+      sponsors: ['anunciante1', 'anunciante2', 'anunciante3'].filter((k) => by[k]).map((k) => ({ slot: k, image: by[k].image, name: by[k].name, url: by[k].url })),
+    });
+  });
 
   app.get('/api/config', (req, res) => {
     const s = getSettings(db);
