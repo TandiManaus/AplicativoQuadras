@@ -1,0 +1,166 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demonstração Reservas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a club's front desk, practical and warm
+   IDEA the club's site plan seen from above: six real courts, five clay and one hard
+   PICTURE full-width top view of the six courts with reserved/free tags
+   COLOUR white ground, clay orange field, hard-court blue, near-black ink
+   TYPE Archivo 800 display + Inter text
+   LAYOUT laptop: clay band with title and the plan under it, then three entry cards in a row, then steps and notes side by side; phone: stacked, plan in a 3x2 grid */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121413);--ink:light-dark(#1b1f1d,#eef0ee);--muted:light-dark(#5f6662,#a3aba6);--clay:#c4552c;--clay-d:#a9461f;--hard:#2f6db5;--hard-d:#26598f;--line:light-dark(#e4e1da,#2e3330);--card:light-dark(#fbf8f4,#1b1e1c);--ok:#2f7d4f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--clay);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,52px))}
+.hero .top{display:flex;justify-content:space-between;align-items:end;gap:16px 32px;flex-wrap:wrap}
+h1{font:800 clamp(32px,5vw,50px)/1.05 Archivo,system-ui,sans-serif;letter-spacing:-.02em;margin:0;max-width:16ch}
+.lead{margin:0;max-width:46ch;font-size:17px;color:#fff}
+.plan{position:relative;height:clamp(230px,24vw,300px);margin-top:28px}
+.plan svg{position:absolute;inset:0;width:100%;height:100%}
+.plan text{font:600 13px Inter,system-ui,sans-serif}
+h2{font:700 26px/1.15 Archivo,system-ui,sans-serif;letter-spacing:-.01em;margin:0 0 16px}
+.doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.door{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.door:hover{border-color:var(--clay);transform:translateY(-2px)}
+.door:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
+.door h3{font:700 20px/1.2 Archivo,system-ui,sans-serif;margin:0}
+.door p{margin:0;color:var(--muted)}
+.door .go{margin-top:auto;padding-top:8px;font-weight:600;color:var(--clay)}
+.door .pill{align-self:start;font-size:13px;font-weight:600;border-radius:99px;padding:2px 10px;background:color-mix(in srgb,var(--clay) 14%,transparent);color:var(--clay)}
+.door.adm .pill{background:color-mix(in srgb,var(--hard) 16%,transparent);color:var(--hard)}
+.door.adm .go{color:var(--hard)}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:32px;align-items:start}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start}
+ol.steps li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--clay);color:#fff;font:700 15px Archivo,sans-serif}
+ol.steps b{display:block}
+ol.steps span{color:var(--muted)}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.note ul{margin:8px 0 16px;padding-left:20px}
+.note li{margin:4px 0}
+button.reset{font:600 15px Inter,system-ui,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+button.reset:hover{border-color:var(--clay)}
+.done{color:var(--ok);font-weight:600;margin-left:8px}
+@media(max-width:860px){.doors{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.plan{height:330px}}
+@media(prefers-reduced-motion:reduce){.door{transition:none}}
+</style>
+
+<section class="band hero">
+  <div class="wrap">
+    <div class="top">
+      <h1>Experimente o app de reservas do clube</h1>
+      <p class="lead">Tudo funciona de verdade aqui, mas pagamentos e mensagens de WhatsApp são simulados. As mensagens aparecem na tela, no canto inferior.</p>
+    </div>
+    <div class="plan" id="plan" role="img" aria-label="Planta do clube vista de cima: PN Guga, PN 1, PN 2, Alof 1 e Alof 2 de saibro, e Alof Cimento"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Por onde começar</h2>
+    <div class="doors">
+      <a class="door" href="reservar.html">
+        <span class="pill">Cliente</span>
+        <h3>Reservar uma quadra</h3>
+        <p>Escolha o dia, veja os preços por horário, entre com o celular (o código aparece na tela) e pague no simulador.</p>
+        <span class="go">Abrir reservas →</span>
+      </a>
+      <a class="door" href="minhas-reservas.html">
+        <span class="pill">Cliente</span>
+        <h3>Minhas reservas</h3>
+        <p>Próximos jogos, histórico e cancelamento com devolução automática do valor até 24h antes.</p>
+        <span class="go">Ver minhas reservas →</span>
+      </a>
+      <a class="door adm" href="admin.html">
+        <span class="pill">Clube · senha: demo</span>
+        <h3>Painel do clube</h3>
+        <p>Agenda do dia, mensalistas, tabela de preços, histórico de WhatsApp e configurações.</p>
+        <span class="go">Entrar no painel →</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap cols">
+    <div>
+      <h2>Roteiro de 5 minutos</h2>
+      <ol class="steps">
+        <li><div><b>Reserve como cliente</b><span>Em “Reservar”, escolha amanhã. Alguns horários já aparecem ocupados por reservas de exemplo.</span></div></li>
+        <li><div><b>Entre com qualquer celular</b><span>Digite um número com DDD. O código de 6 dígitos aparece na tela e também como “mensagem de WhatsApp”.</span></div></li>
+        <li><div><b>Pague no simulador</b><span>Clique em “Simular pagamento aprovado” e veja chegar a confirmação no WhatsApp simulado.</span></div></li>
+        <li><div><b>Cancele em Minhas reservas</b><span>O valor volta automaticamente e o cliente é avisado.</span></div></li>
+        <li><div><b>Veja o lado do clube</b><span>No painel (senha <b style="display:inline">demo</b>): agenda, o mensalista de exemplo, preços e todas as mensagens enviadas.</span></div></li>
+      </ol>
+    </div>
+    <aside class="note">
+      <h2 style="font-size:20px;margin-bottom:4px">Sobre esta demonstração</h2>
+      <ul>
+        <li>Os dados ficam só no seu navegador. Ninguém mais vê o que você reservar.</li>
+        <li>Nomes e telefones dos exemplos são fictícios.</li>
+        <li>Na versão publicada, o pagamento vai para o Mercado Pago (Pix, cartão, boleto) e as mensagens chegam no WhatsApp de verdade.</li>
+      </ul>
+      <button class="reset" type="button" id="reset">Recomeçar do zero</button><span class="done" id="resetDone" hidden>Pronto, dados apagados.</span>
+    </aside>
+  </div>
+</section>
+
+<script>
+{
+  const plan = document.getElementById('plan');
+  const names = ['PN Guga', 'PN 1', 'PN 2', 'Alof 1', 'Alof 2', 'Alof Cimento'];
+  const courts = [1, 2, 3, 4, 5, 6].map((n) => ({ n, name: names[n - 1], hard: n === 6, tag: n === 1 ? 'Reservada 18h' : n === 6 ? 'Livre' : n === 3 ? 'Reservada 7h' : '' }));
+
+  const courtSvg = (x, y, w, h, c) => {
+    // Quadra vista de cima, em pé: 10,97 m × 23,77 m, com área de escape.
+    const cw = w * 0.74, ch = Math.min(h * 0.84, cw * 23.77 / 10.97);
+    const k = ch / 23.77, cwx = 10.97 * k;
+    const cx = x + (w - cwx) / 2, cy = y + (h - ch) / 2;
+    const s = 1.37 * k, sv = 6.4 * k, mid = cy + ch / 2;
+    const fill = c.hard ? 'var(--hard)' : 'var(--clay)';
+    const edge = c.hard ? 'var(--hard-d)' : 'var(--clay-d)';
+    const tagW = c.tag.length * 7.4 + 16;
+    return `<g>
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${edge}"/>
+      <rect x="${cx}" y="${cy}" width="${cwx}" height="${ch}" fill="${fill}"/>
+      <g stroke="#fff" stroke-width="1.6" fill="none" opacity=".95">
+        <rect x="${cx}" y="${cy}" width="${cwx}" height="${ch}"/>
+        <line x1="${cx + s}" y1="${cy}" x2="${cx + s}" y2="${cy + ch}"/>
+        <line x1="${cx + cwx - s}" y1="${cy}" x2="${cx + cwx - s}" y2="${cy + ch}"/>
+        <line x1="${cx + s}" y1="${mid - sv}" x2="${cx + cwx - s}" y2="${mid - sv}"/>
+        <line x1="${cx + s}" y1="${mid + sv}" x2="${cx + cwx - s}" y2="${mid + sv}"/>
+        <line x1="${cx + cwx / 2}" y1="${mid - sv}" x2="${cx + cwx / 2}" y2="${mid + sv}"/>
+      </g>
+      <line x1="${cx - 4}" y1="${mid}" x2="${cx + cwx + 4}" y2="${mid}" stroke="#1b1f1d" stroke-width="3"/>
+      <text x="${x + 8}" y="${y + 18}" fill="#fff" stroke="${edge}" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${w > 160 ? `${c.n} · ${c.name}` : c.name}</text>
+      ${c.tag ? `<g transform="translate(${x + w / 2 - tagW / 2},${cy + ch * 0.68})">
+        <rect width="${tagW}" height="22" rx="11" fill="${c.tag === 'Livre' ? '#ffffff' : '#1b1f1d'}"/>
+        <text x="${tagW / 2}" y="15" text-anchor="middle" fill="${c.tag === 'Livre' ? '#1b1f1d' : '#ffffff'}">${c.tag}</text></g>` : ''}
+    </g>`;
+  };
+
+  const draw = () => {
+    const W = plan.clientWidth, H = plan.clientHeight;
+    const cols = W < 600 ? 3 : 6, rows = 6 / cols, gap = 10;
+    const cw = (W - gap * (cols - 1)) / cols, rh = (H - gap * (rows - 1)) / rows;
+    plan.innerHTML = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${courts.map((c, i) =>
+      courtSvg((i % cols) * (cw + gap), Math.floor(i / cols) * (rh + gap), cw, rh, c)).join('')}</svg>`;
+  };
+  const planObserver = new ResizeObserver(draw);
+  planObserver.observe(plan);
+
+  document.getElementById('reset').addEventListener('click', () => {
+    try {
+      ['quadras-demo-db-v1', 'quadras-demo-msgs-v1', 'clienteToken'].forEach((k) => localStorage.removeItem(k));
+      sessionStorage.clear();
+    } catch { /* armazenamento indisponível */ }
+    document.getElementById('resetDone').hidden = false;
+  });
+}
+</script>
