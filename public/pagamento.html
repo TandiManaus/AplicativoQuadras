@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pagamento simulado</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top" style="background:#444"><h1>Pagamento simulado</h1><p>Modo de teste — nenhuma cobrança real é feita.</p></header>
+  <main style="max-width:560px">
+    <section class="card center" id="box"><p class="muted">Carregando…</p></section>
+  </main>
+  <script src="common.js"></script>
+  <script>
+    // Em produção (com MP_ACCESS_TOKEN) o cliente vai direto para o checkout do Mercado Pago.
+    const id = new URLSearchParams(location.search).get('pedido');
+    (async () => {
+      const box = document.getElementById('box');
+      try {
+        const o = await api(`/api/orders/${encodeURIComponent(id)}`);
+        if (o.status !== 'pending') { location.href = `/pedido.html?pedido=${encodeURIComponent(id)}`; return; }
+        const mins = Math.max(0, Math.round((new Date(o.expires_at) - Date.now()) / 60000));
+        box.innerHTML = `
+          <p>Total a pagar</p><div class="big">${brl(o.total_cents)}</div>
+          <p class="muted">Reserva segura por mais ~${mins} min.</p>
+          <div class="row" style="justify-content:center;margin-top:12px">
+            <button class="btn" id="ok">Simular pagamento aprovado</button>
+            <a class="btn secondary" style="text-decoration:none" href="/pedido.html?pedido=${encodeURIComponent(id)}">Pagar depois</a>
+          </div><p class="error" id="err"></p>`;
+        document.getElementById('ok').onclick = async () => {
+          try {
+            await api(`/api/orders/${encodeURIComponent(id)}/mock-pay`, { method: 'POST' });
+            location.href = `/pedido.html?pedido=${encodeURIComponent(id)}`;
+          } catch (e) { document.getElementById('err').textContent = e.message; }
+        };
+      } catch (e) { box.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+    })();
+  </script>
+</body>
+</html>

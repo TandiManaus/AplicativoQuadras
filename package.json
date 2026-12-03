@@ -1,0 +1,13 @@
+{
+  "name": "reserva-quadras",
+  "version": "1.0.0",
+  "description": "Reserva e pagamento online de quadras de tênis",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=22.13" },
+  "dependencies": { "express": "^4.21.2" }
+}

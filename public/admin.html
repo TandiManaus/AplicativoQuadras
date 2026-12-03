@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel do clube</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top" style="background:#1d2320"><h1>Painel administrativo</h1><p>Reservas, preços e quadras</p></header>
+  <main>
+    <section class="card" id="login">
+      <h2>Entrar</h2>
+      <form class="row" id="loginForm">
+        <input type="password" id="pwd" placeholder="Senha do administrador" style="max-width:280px" required>
+        <button class="btn">Entrar</button>
+      </form>
+      <p class="error" id="loginErr"></p>
+    </section>
+
+    <div id="app" class="hidden">
+      <div class="tabs" id="tabs">
+        <button data-tab="agenda" class="active">Agenda do dia</button>
+        <button data-tab="precos">Tabela de preços</button>
+        <button data-tab="quadras">Quadras e configurações</button>
+      </div>
+
+      <!-- AGENDA -->
+      <section data-panel="agenda">
+        <div class="card">
+          <div class="row" style="justify-content:space-between">
+            <div class="row"><input type="date" id="agDate" style="width:auto"><button class="btn secondary small" id="agToday">Hoje</button></div>
+            <div>Receita paga no dia: <b id="agRevenue">—</b></div>
+          </div>
+        </div>
+        <div class="card hidden" id="alertsCard" style="border-color:var(--danger)">
+          <h2>⚠️ Pendências</h2>
+          <table class="list" id="alerts"></table>
+        </div>
+        <div class="card">
+          <h2>Reservas e bloqueios</h2>
+          <div style="overflow-x:auto"><table class="list" id="agList"></table></div>
+        </div>
+        <div class="card">
+          <h2>Bloquear horários (aula, manutenção, torneio…)</h2>
+          <form class="fields" id="blockForm">
+            <label>Quadra<select name="court_id" id="blockCourt"></select></label>
+            <label>Das<select name="start_hour" id="blockStart"></select></label>
+            <label>Até<select name="end_hour" id="blockEnd"></select></label>
+            <label>Motivo<input name="note" placeholder="Ex.: aula do professor João"></label>
+          </form>
+          <button class="btn" style="margin-top:10px" id="blockBtn">Bloquear</button>
+          <p class="error" id="blockErr"></p>
+        </div>
+      </section>
+
+      <!-- PREÇOS -->
+      <section data-panel="precos" class="hidden">
+        <div class="card">
+          <h2>Regras de preço</h2>
+          <p class="muted" style="font-size:.85rem">Cada regra define um preço por hora para uma faixa de horário e dias da semana.
+            Se mais de uma regra valer para o mesmo horário, vence a mais específica: <b>quadra</b> &gt; <b>tipo de piso</b> &gt; <b>todas</b>.
+            Horários sem nenhuma regra ficam <b>fechados</b> para reserva.</p>
+          <div style="overflow-x:auto"><table class="list" id="rules"></table></div>
+        </div>
+        <div class="card">
+          <h2 id="ruleTitle">Nova regra</h2>
+          <form class="fields" id="ruleForm">
+            <input type="hidden" name="id">
+            <label>Descrição<input name="label" placeholder="Ex.: Horário nobre saibro"></label>
+            <label>Vale para<select name="scope" id="ruleScope"></select></label>
+            <label>Das<select name="start_hour" id="ruleStart"></select></label>
+            <label>Até<select name="end_hour" id="ruleEnd"></select></label>
+            <label>Preço por hora (R$)<input name="price" type="number" step="0.01" min="0" required></label>
+            <label>Prioridade (desempate)<input name="priority" type="number" value="0"></label>
+          </form>
+          <div class="row" style="margin:10px 0" id="ruleDays"></div>
+          <div class="row">
+            <button class="btn" id="ruleSave">Salvar regra</button>
+            <button class="btn secondary hidden" id="ruleCancel">Cancelar edição</button>
+          </div>
+          <p class="error" id="ruleErr"></p>
+        </div>
+        <div class="card">
+          <h2>Pré-visualização dos preços</h2>
+          <div class="row"><input type="date" id="pvDate" style="width:auto"></div>
+          <div class="grid-wrap" style="margin-top:10px"><table class="grid" id="pvGrid"></table></div>
+        </div>
+      </section>
+
+      <!-- QUADRAS -->
+      <section data-panel="quadras" class="hidden">
+        <div class="card">
+          <h2>Quadras</h2>
+          <table class="list" id="courts"></table>
+        </div>
+        <div class="card">
+          <h2>Configurações</h2>
+          <form class="fields" id="setForm">
+            <label>Nome do clube<input name="business_name"></label>
+            <label>Abre às (hora)<input name="open_hour" type="number" min="0" max="23"></label>
+            <label>Fecha às (hora)<input name="close_hour" type="number" min="1" max="24"></label>
+            <label>Tempo para pagar (min)<input name="hold_minutes" type="number" min="5" max="120"></label>
+            <label>Reservas com até (dias) de antecedência<input name="max_days_ahead" type="number" min="1" max="365"></label>
+          </form>
+          <button class="btn" style="margin-top:10px" id="setSave">Salvar configurações</button>
+          <p class="muted" id="setMsg"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="common.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

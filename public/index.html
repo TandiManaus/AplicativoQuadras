@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reserve sua quadra</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <h1 id="biz">Reserve sua quadra</h1>
+    <p>Escolha o dia, os horários e pague online.</p>
+  </header>
+  <main>
+    <section class="card">
+      <h2>1. Escolha o dia</h2>
+      <div class="days" id="days"></div>
+      <div class="row" style="margin-top:10px">
+        <label style="flex-direction:row;display:flex;align-items:center;gap:8px">Outra data:
+          <input type="date" id="datePick" style="width:auto">
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Escolha quadra e horário</h2>
+      <div class="legend">
+        <span style="--sw:var(--clay-soft)">Saibro</span>
+        <span style="--sw:var(--hard-soft)">Cimento</span>
+        <span style="--sw:var(--ok)">Selecionado</span>
+        <span style="--sw:transparent">Ocupado / indisponível</span>
+      </div>
+      <div class="grid-wrap"><table class="grid" id="grid"></table></div>
+      <p class="muted" id="gridMsg"></p>
+    </section>
+
+    <section class="card cart" id="cart">
+      <h2>3. Seus dados e pagamento</h2>
+      <ul class="cart-items" id="cartItems"></ul>
+      <p class="muted" id="cartEmpty">Nenhum horário selecionado ainda.</p>
+      <form class="fields" id="form" autocomplete="on">
+        <label>Nome completo<input name="name" required minlength="3" autocomplete="name"></label>
+        <label>WhatsApp (com DDD)<input name="phone" required inputmode="tel" autocomplete="tel" placeholder="(11) 98765-4321"></label>
+        <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
+      </form>
+      <div class="row" style="justify-content:space-between;margin-top:14px">
+        <div>Total: <span class="total" id="total">R$ 0,00</span></div>
+        <button class="btn" id="payBtn" disabled>Reservar e pagar</button>
+      </div>
+      <p class="error" id="err"></p>
+      <p class="muted" style="font-size:.8rem" id="holdInfo"></p>
+    </section>
+  </main>
+  <div class="bar hidden" id="bar"><span id="barText"></span><button class="btn" id="barBtn">Continuar →</button></div>
+  <script src="common.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

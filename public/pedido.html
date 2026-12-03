@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sua reserva</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top"><h1>Sua reserva</h1></header>
+  <main style="max-width:640px">
+    <section class="card center" id="box"><p class="muted">Carregando…</p></section>
+    <p class="center"><a href="/">← Fazer outra reserva</a></p>
+  </main>
+  <script src="common.js"></script>
+  <script>
+    const id = new URLSearchParams(location.search).get('pedido');
+    let timer;
+    async function load() {
+      try {
+        const o = await api(`/api/orders/${encodeURIComponent(id)}`);
+        const icon = { paid: '✅', pending: '⏳', expired: '⌛', cancelled: '❌' }[o.status];
+        const msg = {
+          paid: 'Pagamento confirmado! Sua quadra está reservada.',
+          pending: 'Estamos aguardando a confirmação do pagamento. Esta página atualiza sozinha.',
+          expired: 'O prazo para pagamento terminou e os horários foram liberados.',
+          cancelled: 'Esta reserva foi cancelada.',
+        }[o.status];
+        document.getElementById('box').innerHTML = `
+          <div class="big">${icon}</div>
+          <span class="status ${o.status}">${STATUS_PT[o.status]}</span>
+          <p>${msg}</p>
+          <table class="list" style="margin:12px 0">
+            ${o.slots.map((s) => `<tr><td>${esc(s.court_name)}</td><td>${fmtDate(s.date)}</td><td>${hh(s.hour)}–${hh(s.hour + 1)}</td><td>${brl(s.price_cents)}</td></tr>`).join('')}
+            <tr><th colspan="3">Total</th><th>${brl(o.total_cents)}</th></tr>
+          </table>
+          <p class="muted" style="font-size:.85rem">Código da reserva: ${esc(o.id.slice(0, 8).toUpperCase())}</p>
+          ${o.status === 'pending' && o.payment_url ? `<a class="btn" style="display:inline-block;text-decoration:none" href="${esc(o.payment_url)}">Ir para o pagamento</a>` : ''}`;
+        clearTimeout(timer);
+        if (o.status === 'pending') timer = setTimeout(load, 5000);
+      } catch (e) {
+        document.getElementById('box').innerHTML = `<p class="error">${esc(e.message)}</p>`;
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
